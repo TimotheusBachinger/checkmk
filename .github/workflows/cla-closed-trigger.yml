@@ -1,0 +1,20 @@
+# Produces a run for the "workflow_run" trigger of cla.yml when a pull request
+# is closed, so that cla.yml locks its conversation.
+#
+# This is a workflow of its own because the workflow_run payload does not tell
+# which pull_request action ("closed") triggered the run. Like
+# cla-trigger.yml, it runs without secrets and must stay a no-op.
+name: CLA Closed Trigger
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request locking the pull request
+        run: echo "The pull request is locked by the 'CLA Assistant' workflow."

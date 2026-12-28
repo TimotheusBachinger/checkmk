@@ -1,0 +1,19 @@
+# Produces a run for the "workflow_run" trigger of cla.yml.
+#
+# This workflow runs in the context of the pull request, also for pull
+# requests from forks: it gets no secrets and only a read-only token. It must
+# stay a no-op. The CLA check itself runs in cla.yml, from the default branch.
+name: CLA Trigger
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request the CLA check
+        run: echo "The CLA check runs in the 'CLA Assistant' workflow."

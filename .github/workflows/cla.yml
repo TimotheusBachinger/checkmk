@@ -1,45 +1,60 @@
+# CLA check for pull requests, without the pull_request_target trigger.
+#
+# All triggers below run the workflow file of the default branch, with
+# secrets and a write token, also for pull requests from forks:
+# - workflow_run: after "CLA Trigger" (new or updated pull request) or
+#   "CLA Closed Trigger" (closed pull request) ran in the pull request's
+#   context.
+# - issue_comment: a contributor signs the CLA, or asks for a "recheck".
+# - schedule: fallback sweep, e.g. for runs of first-time contributors that
+#   wait for approval.
+#
+# Never check out or run code of the pull request here. The logic lives in
+# the action Checkmk/cla-bot. It reads the pull request through the API and
+# stores the signatures in Checkmk/cla.
 name: 'CLA Assistant'
+
 on:
+  workflow_run:
+    workflows: ['CLA Trigger', 'CLA Closed Trigger']
+    types: [completed]
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened, closed, synchronize]
+  schedule:
+    - cron: '17 * * * *'
 
-# explicitly configure permissions, in case your GITHUB_TOKEN workflow permissions are set to read-only in repository settings
 permissions:
-  actions: write
-  contents: write
+  contents: read
   pull-requests: write
   statuses: write
 
 jobs:
-  CLAAssistant:
+  cla:
+    if: >-
+      github.repository_owner == 'TimotheusBachinger' && (
+        github.event_name != 'issue_comment' || (
+          github.event.issue.pull_request && (
+            github.event.comment.body == 'recheck' ||
+            github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA or my organization already has a signed CLA.'
+          )
+        )
+      )
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: 'CLA Assistant'
-        if: (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA or my organization already has a signed CLA.') || github.event_name == 'pull_request_target'
-        uses: contributor-assistant/github-action@f41946747f85d28e9a738f4f38dbcc74b69c7e0e # v2.5.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # the below token should have repo scope and must be manually added by you in the repository's secret
-          # This token is required only if you have configured to store the signatures in a remote repository/organization
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN_FOR_CLA }}
+      - name: CLA check
+        uses: TimotheusBachinger/cla-bot@2fedf7a1badce3b3e9d7b48b52fe79337e32a8c5
         with:
-          path-to-signatures: 'signatures/version1/cla.json'
-          path-to-document: 'https://github.com/Checkmk/checkmk/blob/master/doc/cla/cla.md' # e.g. a CLA or a DCO document
-          # branch should not be protected
-          branch: 'main'
-          allowlist: bot* # comma separated list of users who are allowed to submit without a CLA bot approval
-          remote-organization-name: 'Checkmk'
-          remote-repository-name: 'cla'
-          custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA or my organization already has a signed CLA.'
-
-          # the followings are the optional inputs - If the optional inputs are not given, then default values will be taken
-          #remote-organization-name: enter the remote organization name where the signatures should be stored (Default is storing the signatures in the same repository)
-          #create-file-commit-message: 'For example: Creating file for storing CLA Signatures'
-          #signed-commit-message: 'For example: $contributorName has signed the CLA in $owner/$repo#$pullRequestNo'
-          #custom-notsigned-prcomment: 'pull request comment with Introductory message to ask new contributors to sign'
-          #custom-pr-sign-comment: 'The signature to be committed in order to sign the CLA'
-          #custom-allsigned-prcomment: 'pull request comment when all contributors has signed, defaults to **CLA Assistant Lite bot** All Contributors have signed the CLA.'
-          #lock-pullrequest-aftermerge: false - if you don't want this bot to automatically lock the pull request after merging (default - true)
-          #use-dco-flag: true - If you are using DCO instead of CLA
+          mode: >-
+            ${{
+              github.event_name == 'schedule' && 'sweep' ||
+              github.event.workflow_run.name == 'CLA Closed Trigger' && 'lock' ||
+              'check'
+            }}
+          sign-comment: 'I have read the CLA Document and I hereby sign the CLA or my organization already has a signed CLA.'
+          document-url: 'https://github.com/Checkmk/checkmk/blob/master/doc/cla/cla.md'
+          signatures-repository: 'TimotheusBachinger/cla-test-signatures'
+          signatures-branch: 'main'
+          signatures-path: 'signatures/version1/cla.json'
+          allowlist: 'bot*'
+          cla-token: ${{ secrets.PERSONAL_ACCESS_TOKEN_FOR_CLA }}
