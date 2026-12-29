@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: CLA check
-        uses: TimotheusBachinger/cla-bot@2fedf7a1badce3b3e9d7b48b52fe79337e32a8c5
+        uses: TimotheusBachinger/cla-bot@15a983c517c3c438816ebbc089caa5121b7fe67d
         with:
           mode: >-
             ${{
